@@ -8,10 +8,11 @@ import { isFaceletSolved, toFaceletString } from '../core/facelets';
 import { applyMoves, cloneState } from '../core/state';
 import { validateState } from '../validation';
 import type { CubeState, Move, SolveResult } from '../types';
-import { SOLVER_2X2_NAME, solve2x2, warmUp2x2Solver } from './solver2x2';
-import { SOLVER_3X3_NAME, init3x3Solver, solve3x3 } from './solver3x3';
+import { t } from '../../i18n/core';
+import { solve2x2, solver2x2Name, warmUp2x2Solver } from './solver2x2';
+import { init3x3Solver, solve3x3, solver3x3Name } from './solver3x3';
 
-export { SOLVER_2X2_NAME, SOLVER_3X3_NAME };
+export { solver2x2Name, solver3x3Name };
 
 /** 预热两种求解器（建议在 Worker 启动时调用） */
 export function warmUpSolvers(): void {
@@ -34,7 +35,9 @@ export function solveSync(state: CubeState): SolveResult {
 
   const validation = validateState(state);
   if (!validation.valid) {
-    throw new Error(`魔方状态非法，无法求解：${validation.reason ?? '未知原因'}`);
+    throw new Error(
+      t('engine.solver.invalidState', { reason: validation.reason ?? t('engine.common.unknown') }),
+    );
   }
 
   let moves: Move[];
@@ -42,14 +45,14 @@ export function solveSync(state: CubeState): SolveResult {
 
   if (state.size === 2) {
     moves = solve2x2(state);
-    algorithm = SOLVER_2X2_NAME;
+    algorithm = solver2x2Name();
   } else {
     moves = solve3x3(state);
-    algorithm = SOLVER_3X3_NAME;
+    algorithm = solver3x3Name();
   }
 
   if (!verifySolution(state, moves)) {
-    throw new Error('求解结果验证失败：执行解法后魔方未还原，已拒绝该结果');
+    throw new Error(t('engine.solver.verifyFailed'));
   }
 
   return {

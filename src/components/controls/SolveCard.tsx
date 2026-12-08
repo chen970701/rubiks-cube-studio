@@ -1,17 +1,19 @@
 import { Cpu, Pause, Play, SkipBack, SkipForward, LogOut, RotateCcw, Loader2 } from 'lucide-react';
 import { useCubeStore } from '../../store/cubeStore';
 import { useSettingsStore, type PlaybackSpeed } from '../../store/settingsStore';
+import { useT, type MessageKey } from '../../i18n';
 import { Button } from '../common/Button';
 import { Card } from '../common/Card';
 
-const SPEEDS: { readonly key: PlaybackSpeed; readonly label: string }[] = [
-  { key: 'slow', label: '慢速' },
-  { key: 'normal', label: '正常' },
-  { key: 'fast', label: '快速' },
+const SPEEDS: { readonly key: PlaybackSpeed; readonly labelKey: MessageKey }[] = [
+  { key: 'slow', labelKey: 'settings.speed.slow' },
+  { key: 'normal', labelKey: 'settings.speed.normal' },
+  { key: 'fast', labelKey: 'settings.speed.fast' },
 ];
 
 /** 还原控制面板：一键求解 + 分步播放 */
 export function SolveCard() {
+  const t = useT();
   const status = useCubeStore((s) => s.status);
   const solution = useCubeStore((s) => s.solution);
   const index = useCubeStore((s) => s.solutionIndex);
@@ -35,8 +37,12 @@ export function SolveCard() {
 
   return (
     <Card
-      title="还原控制"
-      subtitle={hasSolution ? `${algorithm} · 耗时 ${elapsedMs.toFixed(0)}ms` : 'Kociemba / IDA* 自动求解'}
+      title={t('solve.title')}
+      subtitle={
+        hasSolution
+          ? t('solve.subtitle', { algorithm, ms: elapsedMs.toFixed(0) })
+          : t('solve.subtitleIdle')
+      }
       icon={<Cpu className="h-4 w-4" />}
     >
       <Button
@@ -46,17 +52,15 @@ export function SolveCard() {
         disabled={isSolving || status === 'SCRAMBLING' || isPlaying}
         icon={isSolving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Cpu className="h-4 w-4" />}
       >
-        {isSolving ? '计算解法中…' : hasSolution ? '重新求解' : '自动还原'}
+        {isSolving ? t('solve.solving') : hasSolution ? t('solve.resolve') : t('solve.button')}
       </Button>
 
       {hasSolution ? (
         <>
           <div className="mt-3">
             <div className="mb-1.5 flex items-center justify-between text-[11px] text-slate-500">
-              <span>
-                进度 {index} / {solution.length}
-              </span>
-              <span>剩余 {remaining} 步</span>
+              <span>{t('solve.progress', { index, total: solution.length })}</span>
+              <span>{t('solve.remaining', { n: remaining })}</span>
             </div>
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#1a2029]">
               <div
@@ -72,9 +76,9 @@ export function SolveCard() {
               onClick={stepBackward}
               disabled={isPlaying || index <= 0}
               icon={<SkipBack className="h-3.5 w-3.5" />}
-              title="上一步"
+              title={t('solve.prev')}
             >
-              上一步
+              {t('solve.prev')}
             </Button>
             <Button
               size="sm"
@@ -83,25 +87,29 @@ export function SolveCard() {
               disabled={!isPlaying && index >= solution.length}
               icon={isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
             >
-              {isPlaying ? '暂停' : index > 0 && index < solution.length ? '继续' : '播放'}
+              {isPlaying
+                ? t('solve.pause')
+                : index > 0 && index < solution.length
+                  ? t('solve.resume')
+                  : t('solve.play')}
             </Button>
             <Button
               size="sm"
               onClick={stepForward}
               disabled={isPlaying || index >= solution.length}
               icon={<SkipForward className="h-3.5 w-3.5" />}
-              title="下一步"
+              title={t('solve.next')}
             >
-              下一步
+              {t('solve.next')}
             </Button>
             <Button
               size="sm"
               onClick={resetPlayback}
               disabled={isPlaying || index === 0}
               icon={<RotateCcw className="h-3.5 w-3.5" />}
-              title="重置进度"
+              title={t('solve.resetTitle')}
             >
-              重置
+              {t('solve.reset')}
             </Button>
           </div>
 
@@ -118,19 +126,17 @@ export function SolveCard() {
                       : 'text-slate-500 hover:text-slate-300'
                   }`}
                 >
-                  {item.label}
+                  {t(item.labelKey)}
                 </button>
               ))}
             </div>
             <Button size="sm" variant="ghost" onClick={exitPlayback} icon={<LogOut className="h-3.5 w-3.5" />}>
-              退出播放
+              {t('solve.exit')}
             </Button>
           </div>
         </>
       ) : (
-        <p className="mt-3 text-[11.5px] leading-relaxed text-slate-500">
-          点击「自动还原」后，求解器会在后台线程计算还原步骤并验证结果，随后可播放或逐步查看。
-        </p>
+        <p className="mt-3 text-[11.5px] leading-relaxed text-slate-500">{t('solve.emptyHint')}</p>
       )}
     </Card>
   );

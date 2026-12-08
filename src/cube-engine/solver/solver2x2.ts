@@ -24,6 +24,7 @@ import { layerIndexOf } from '../core/layers';
 import { matPow, mulVec, rotateGridPos, rotMat, transpose } from '../core/math';
 import { rotateWholeCube } from '../core/state';
 import type { CubeState, Mat3i, Move, Vec3i } from '../types';
+import { t as translate } from '../../i18n/core';
 
 const N = 2;
 const CENTER = (N - 1) / 2; // 0.5
@@ -77,7 +78,7 @@ function orientationOf(rot: Mat3i, homeYSign: 1 | -1, slot: number): number {
   for (let k = 0; k < 3; k++) {
     if (sameVec(dirs[k], world)) return k;
   }
-  throw new Error('角块朝向与槽位不匹配，状态非法');
+  throw new Error(translate('engine.solver2.orientationMismatch'));
 }
 
 // ---------------------------------------------------------------------------
@@ -311,14 +312,14 @@ function search(
  * 若状态本身已还原（任意朝向），返回空数组。
  */
 export function solve2x2(state: CubeState): Move[] {
-  if (state.size !== 2) throw new Error('solve2x2 仅支持 2×2 魔方');
+  if (state.size !== 2) throw new Error(translate('engine.solver2.only2'));
   const t = getTables();
 
   // 1. 找到 DBL 角块（home 位于 (0,0,0)），用它的朝向把整个魔方转正
   const dbl = state.cubies.find(
     (c) => c.home[0] === 0 && c.home[1] === 0 && c.home[2] === 0,
   );
-  if (!dbl) throw new Error('状态缺少 DBL 角块');
+  if (!dbl) throw new Error(translate('engine.solver2.missingDbl'));
 
   const g = transpose(dbl.rot);
   const normalized = rotateWholeCube(state, g);
@@ -331,10 +332,10 @@ export function solve2x2(state: CubeState): Move[] {
     const id = slotIndex(cubie.home);
     if (slot === 0) {
       // DBL 必须已归位
-      if (id !== 0) throw new Error('规范化失败：DBL 槽位上的不是 DBL 角块');
+      if (id !== 0) throw new Error(translate('engine.solver2.normNotDbl'));
       continue;
     }
-    if (id === 0) throw new Error('规范化失败：DBL 角块离开了原位');
+    if (id === 0) throw new Error(translate('engine.solver2.normMoved'));
     const homeYSign: 1 | -1 = cubie.home[1] === N - 1 ? 1 : -1;
     perm[slot - 1] = id;
     ori[slot - 1] = orientationOf(cubie.rot, homeYSign, slot);
@@ -353,15 +354,15 @@ export function solve2x2(state: CubeState): Move[] {
       break;
     }
   }
-  if (!found) throw new Error('2×2 求解失败：超出搜索深度');
+  if (!found) throw new Error(translate('engine.solver2.depthExceeded'));
 
   // 4. 把规范化坐标系下的转动换算回真实坐标系
   //    M' = G⁻¹·M·G，其中 G⁻¹ = dbl.rot
   const conjugated = path.map<Move>((move) => {
     const normal = MOVE_SPECS[move.face].normal;
-    if (!normal) throw new Error('2×2 求解器不应出现中间层转动');
+    if (!normal) throw new Error(translate('engine.solver2.unexpectedSlice'));
     const mapped = faceFromNormal(mulVec(dbl.rot, normal));
-    if (!mapped) throw new Error('转动换算失败：无法映射到真实面');
+    if (!mapped) throw new Error(translate('engine.solver2.conjugateFailed'));
     return { face: mapped, turns: move.turns };
   });
 
@@ -369,4 +370,7 @@ export function solve2x2(state: CubeState): Move[] {
 }
 
 /** 求解器名称 */
-export const SOLVER_2X2_NAME = 'IDA* + 剪枝表（2×2 角块坐标）';
+/** 求解器名称（随界面语言变化） */
+export function solver2x2Name(): string {
+  return translate('engine.solver.name2x2');
+}

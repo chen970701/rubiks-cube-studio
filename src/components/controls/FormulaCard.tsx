@@ -1,11 +1,13 @@
 import { ListOrdered } from 'lucide-react';
 import { moveToString, movesToString } from '../../cube-engine';
 import { useCubeStore } from '../../store/cubeStore';
+import { useT } from '../../i18n';
 import { clsx } from '../common/clsx';
 import { Card } from '../common/Card';
 
 /** 公式展示：打乱公式 + 还原步骤（当前步骤高亮） */
 export function FormulaCard() {
+  const t = useT();
   const scramble = useCubeStore((s) => s.scramble);
   const solution = useCubeStore((s) => s.solution);
   const index = useCubeStore((s) => s.solutionIndex);
@@ -14,9 +16,9 @@ export function FormulaCard() {
   const scrambleText = movesToString(scramble);
 
   return (
-    <Card title="公式展示" subtitle="Singmaster 记号" icon={<ListOrdered className="h-4 w-4" />}>
+    <Card title={t('formula.title')} subtitle={t('formula.subtitle')} icon={<ListOrdered className="h-4 w-4" />}>
       <div className="mb-3">
-        <div className="mb-1.5 text-[11px] text-slate-500">打乱公式</div>
+        <div className="mb-1.5 text-[11px] text-slate-500">{t('formula.scramble')}</div>
         <div className="rounded-lg border border-[#1c222b] bg-[#0d1015] p-2.5 font-mono text-[12px] leading-relaxed text-slate-400">
           {scrambleText || <span className="text-slate-600">—</span>}
         </div>
@@ -24,14 +26,14 @@ export function FormulaCard() {
 
       <div>
         <div className="mb-1.5 flex items-center justify-between text-[11px] text-slate-500">
-          <span>还原步骤</span>
+          <span>{t('formula.steps')}</span>
           <span>
             {solution.length > 0 ? `${index} / ${solution.length}` : '—'}
           </span>
         </div>
         {solution.length === 0 ? (
           <div className="rounded-lg border border-[#1c222b] bg-[#0d1015] p-2.5 text-[12px] text-slate-600">
-            点击「自动还原」生成步骤
+            {t('formula.empty')}
           </div>
         ) : (
           <ol className="max-h-56 overflow-y-auto rounded-lg border border-[#1c222b] bg-[#0d1015] p-2 font-mono text-[12px]">
@@ -52,7 +54,7 @@ export function FormulaCard() {
                   <span className={clsx(isCurrent && 'font-semibold')}>{moveToString(move)}</span>
                   {isCurrent ? (
                     <span className="ml-auto rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] text-sky-300">
-                      当前
+                      {t('formula.current')}
                     </span>
                   ) : null}
                 </li>

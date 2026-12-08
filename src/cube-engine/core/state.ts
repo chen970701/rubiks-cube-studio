@@ -8,6 +8,7 @@
 import type { CubeSize, CubeState, Cubie, CubieKind, Mat3i, Move, Vec3i } from '../types';
 import { moveToLayerMove } from './layers';
 import { IDENTITY, matPow, mulMat, rotateGridPos, rotMat } from './math';
+import { t } from '../../i18n/core';
 
 /** 创建还原状态 */
 export function createSolvedState(size: CubeSize): CubeState {
@@ -96,7 +97,7 @@ export function cubieAt(state: CubeState, pos: Vec3i): Cubie | undefined {
 /** 查找指定 id 的 cubie */
 export function cubieById(state: CubeState, id: number): Cubie {
   const cubie = state.cubies.find((c) => c.id === id);
-  if (!cubie) throw new Error(`cubie #${id} 不存在（size=${state.size}）`);
+  if (!cubie) throw new Error(t('engine.state.missingCubie', { id, size: state.size }));
   return cubie;
 }
 
@@ -134,28 +135,28 @@ export function deserializeState(raw: string): CubeState {
   try {
     parsed = JSON.parse(raw);
   } catch {
-    throw new Error('魔方状态不是合法 JSON');
+    throw new Error(t('engine.state.notJson'));
   }
-  if (typeof parsed !== 'object' || parsed === null) throw new Error('魔方状态格式错误');
+  if (typeof parsed !== 'object' || parsed === null) throw new Error(t('engine.state.badFormat'));
   const data = parsed as { v?: number; size?: number; cubies?: unknown };
-  if (data.v !== 1) throw new Error(`不支持的状态版本：${String(data.v)}`);
-  if (data.size !== 2 && data.size !== 3) throw new Error(`不支持的魔方规格：${String(data.size)}`);
-  if (!Array.isArray(data.cubies)) throw new Error('魔方状态缺少 cubies');
+  if (data.v !== 1) throw new Error(t('engine.state.badVersion', { v: String(data.v) }));
+  if (data.size !== 2 && data.size !== 3) throw new Error(t('engine.state.badSize', { size: String(data.size) }));
+  if (!Array.isArray(data.cubies)) throw new Error(t('engine.state.noCubies'));
 
   const n = data.size;
   const kinds: CubieKind[] = ['corner', 'edge', 'center'];
   const cubies: Cubie[] = [];
 
   for (const row of data.cubies as unknown[]) {
-    if (!Array.isArray(row) || row.length !== 14) throw new Error('cubie 数据长度错误');
+    if (!Array.isArray(row) || row.length !== 14) throw new Error(t('engine.state.badCubieLength'));
     const nums = row as number[];
     for (const v of nums) {
-      if (!Number.isInteger(v)) throw new Error('cubie 数据必须为整数');
+      if (!Number.isInteger(v)) throw new Error(t('engine.state.nonInteger'));
     }
     const [id, kindIdx, px, py, pz] = nums;
     const inRange = (v: number) => v >= 0 && v <= n - 1;
-    if (!inRange(px) || !inRange(py) || !inRange(pz)) throw new Error('cubie 坐标越界');
-    if (kindIdx < 0 || kindIdx > 2) throw new Error('cubie 类型错误');
+    if (!inRange(px) || !inRange(py) || !inRange(pz)) throw new Error(t('engine.state.outOfRange'));
+    if (kindIdx < 0 || kindIdx > 2) throw new Error(t('engine.state.badKind'));
     cubies.push({
       id,
       kind: kinds[kindIdx],
@@ -167,11 +168,11 @@ export function deserializeState(raw: string): CubeState {
 
   // home 由「按 id 排序后的初始布局」重建，保证与 createSolvedState 一致
   const solved = createSolvedState(n);
-  if (cubies.length !== solved.cubies.length) throw new Error('cubie 数量与规格不符');
+  if (cubies.length !== solved.cubies.length) throw new Error(t('engine.state.countMismatch'));
   const homeById = new Map(solved.cubies.map((c) => [c.id, c.home]));
   const rebuilt = cubies.map((c) => {
     const home = homeById.get(c.id);
-    if (!home) throw new Error(`cubie #${c.id} 不属于 ${n}×${n} 魔方`);
+    if (!home) throw new Error(t('engine.state.foreignCubie', { id: c.id, n }));
     return { ...c, home };
   });
 

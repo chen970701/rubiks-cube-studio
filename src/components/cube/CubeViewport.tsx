@@ -3,17 +3,19 @@ import { CubeScene } from '../../three/CubeScene';
 import { registerSceneDriver } from '../../three/sceneBridge';
 import { solverClient } from '../../services/solverClient';
 import { useCubeStore } from '../../store/cubeStore';
+import { useT, type MessageKey } from '../../i18n';
 import { ViewControls } from './ViewControls';
 import { NetView } from './NetView';
 import { Toast } from '../common/Toast';
 
-const REJECT_TEXT: Record<'too-short' | 'ambiguous', string> = {
-  'too-short': '拖动距离太短',
-  ambiguous: '拖动方向不明确，请沿魔方边缘方向拖动',
+const REJECT_KEY: Record<'too-short' | 'ambiguous', MessageKey> = {
+  'too-short': 'toast.dragTooShort',
+  ambiguous: 'toast.dragAmbiguous',
 };
 
 /** 3D 魔方展示区：创建场景并把它注册为全局驱动 */
 export function CubeViewport() {
+  const t = useT();
   const containerRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<CubeScene | null>(null);
 
@@ -23,7 +25,8 @@ export function CubeViewport() {
 
     const scene = new CubeScene(el, useCubeStore.getState().state, {
       onDragMove: (move) => useCubeStore.getState().rotate(move),
-      onDragReject: (reason) => useCubeStore.getState().notify(REJECT_TEXT[reason], 'warning'),
+      onDragReject: (reason) =>
+        useCubeStore.getState().notifyKey(REJECT_KEY[reason], undefined, 'warning'),
     });
     sceneRef.current = scene;
 
@@ -54,7 +57,7 @@ export function CubeViewport() {
       <ViewControls />
       <NetView />
       <div className="pointer-events-none absolute bottom-3 left-4 text-[11px] text-slate-600">
-        左键拖动魔方转动 · 拖动空白处旋转视角 · 滚轮缩放 · 中键平移 · 双击复位
+        {t('viewport.hint')}
       </div>
     </div>
   );

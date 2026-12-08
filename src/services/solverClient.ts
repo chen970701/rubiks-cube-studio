@@ -7,6 +7,7 @@
 import { serializeState } from '../cube-engine/core/state';
 import { solveSync } from '../cube-engine/solver';
 import type { CubeState, Move } from '../cube-engine/types';
+import { getLocale, subscribeLocale, type Locale } from '../i18n/core';
 import type { SolverRequest, SolverResponse } from '../workers/solver.worker';
 
 export interface SolveOutcome {
@@ -49,11 +50,19 @@ class SolverClient {
         this.worker = null;
       };
       this.worker = worker;
+      // Worker 是独立的模块实例：创建后立即同步一次界面语言
+      this.syncLocale(getLocale());
       return worker;
     } catch {
       this.workerFailed = true;
       return null;
     }
+  }
+
+  /** 把界面语言同步给 Worker（影响求解器报错的语言） */
+  syncLocale(locale: Locale): void {
+    const message: SolverRequest = { id: 0, type: 'locale', locale };
+    this.worker?.postMessage(message);
   }
 
   private rejectAll(reason: string): void {
@@ -114,3 +123,6 @@ class SolverClient {
 }
 
 export const solverClient = new SolverClient();
+
+// 语言切换时同步给 Worker
+subscribeLocale((locale) => solverClient.syncLocale(locale));

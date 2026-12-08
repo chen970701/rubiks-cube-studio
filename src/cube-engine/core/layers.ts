@@ -11,6 +11,7 @@
 import { MOVE_SPECS, faceFromAxisSign } from './faces';
 import { mulVec, transpose, unit } from './math';
 import type { Axis, Mat3i, Move, MoveFace } from '../types';
+import { t } from '../../i18n/core';
 
 /** 层的规范表示 */
 export interface LayerMove {
@@ -28,7 +29,7 @@ export function layerIndexOf(face: MoveFace, n: number): number {
   if (kind === 'min') return 0;
   const mid = (n - 1) / 2;
   if (!Number.isInteger(mid)) {
-    throw new Error(`${n}×${n} 魔方没有中间层，无法执行 ${face} 转动`);
+    throw new Error(t('engine.layers.noMiddle', { n, face }));
   }
   return mid;
 }
@@ -41,14 +42,14 @@ export function moveFaceFromAxisLayer(axis: Axis, layer: number, n: number): Mov
   if (Number.isInteger(mid) && layer === mid) {
     return axis === 0 ? 'M' : axis === 1 ? 'E' : 'S';
   }
-  throw new Error(`非法的层：axis=${axis}，layer=${layer}（n=${n}）`);
+  throw new Error(t('engine.layers.illegalLayer', { axis, layer, n }));
 }
 
 /** Singmaster 转动 → 层转动 */
 export function moveToLayerMove(move: Move, n: number): LayerMove {
   const spec = MOVE_SPECS[move.face];
   const q = (((spec.baseDir * move.turns) % 4) + 4) % 4;
-  if (q === 0) throw new Error('转动次数必须为 1、2 或 3');
+  if (q === 0) throw new Error(t('engine.layers.turns'));
   return {
     axis: spec.axis,
     layer: layerIndexOf(move.face, n),
@@ -61,7 +62,7 @@ export function layerMoveToMove(layerMove: LayerMove, n: number): Move {
   const face = moveFaceFromAxisLayer(layerMove.axis, layerMove.layer, n);
   const baseDir = MOVE_SPECS[face].baseDir;
   const turns = (((layerMove.quarterTurns * baseDir) % 4) + 4) % 4;
-  if (turns === 0) throw new Error('转动次数必须为 1、2 或 3');
+  if (turns === 0) throw new Error(t('engine.layers.turns'));
   return { face, turns: turns as 1 | 2 | 3 };
 }
 

@@ -19,6 +19,7 @@ import { conjugateMove } from '../core/layers';
 import { normalizeCenters } from '../core/orientation';
 import { parseAlgorithm } from '../parser';
 import type { CubeState, Move } from '../types';
+import { t } from '../../i18n/core';
 import { loadCubejs } from './vendor/cubejs-vendor';
 
 let initialized = false;
@@ -37,7 +38,7 @@ export function is3x3SolverReady(): boolean {
 
 /** 求解 3×3 状态，返回还原序列 */
 export function solve3x3(state: CubeState): Move[] {
-  if (state.size !== 3) throw new Error('solve3x3 仅支持 3×3 魔方');
+  if (state.size !== 3) throw new Error(t('engine.solver3.only3'));
 
   // 中心块归位（外层转动不会改变中心块，此时旋转为单位矩阵）
   const { state: normalized, rotation } = normalizeCenters(state);
@@ -45,7 +46,9 @@ export function solve3x3(state: CubeState): Move[] {
   const facelets = toFaceletString(normalized);
   const validation = validateFacelets(facelets, 3);
   if (!validation.valid) {
-    throw new Error(`魔方状态非法，无法求解：${validation.reason ?? '未知原因'}`);
+    throw new Error(
+      t('engine.solver.invalidState', { reason: validation.reason ?? t('engine.common.unknown') }),
+    );
   }
 
   init3x3Solver();
@@ -56,7 +59,7 @@ export function solve3x3(state: CubeState): Move[] {
 
   const solution = cube.solve();
   if (typeof solution !== 'string' || solution.trim() === '') {
-    throw new Error('求解器未返回有效解');
+    throw new Error(t('engine.solver3.noSolution'));
   }
 
   // 解法位于「中心块归位」的坐标系中，换算回用户当前的坐标系
@@ -64,4 +67,7 @@ export function solve3x3(state: CubeState): Move[] {
 }
 
 /** 求解器名称 */
-export const SOLVER_3X3_NAME = 'Kociemba Two-Phase（cubejs）';
+/** 求解器名称（随界面语言变化） */
+export function solver3x3Name(): string {
+  return t('engine.solver.name3x3');
+}

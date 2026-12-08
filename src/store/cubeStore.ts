@@ -32,6 +32,7 @@ import {
   verifySolution,
 } from '../cube-engine';
 import type { CubeSize, CubeState, Move } from '../cube-engine/types';
+import { t, type MessageKey, type Params } from '../i18n/core';
 import { solverClient } from '../services/solverClient';
 import { getSceneDriver } from '../three/sceneBridge';
 import { useHistoryStore } from './historyStore';
@@ -51,8 +52,14 @@ export type CubeStatus =
 
 export type SessionMode = 'practice' | 'speed' | 'auto';
 
-export interface ToastMessage {
-  readonly text: string;
+/** 一段可本地化的文字：要么给 key（切换语言时即时重译），要么给已经本地化的原文 */
+export interface LocalizedText {
+  readonly key?: MessageKey;
+  readonly params?: Params;
+  readonly text?: string;
+}
+
+export interface ToastMessage extends LocalizedText {
   readonly tone: 'info' | 'success' | 'warning' | 'error';
   readonly at: number;
 }
@@ -61,7 +68,7 @@ export interface CubeStoreState {
   size: CubeSize;
   state: CubeState;
   status: CubeStatus;
-  error: string | null;
+  error: LocalizedText | null;
   message: ToastMessage | null;
 
   /** 当前打乱公式 */
@@ -107,7 +114,8 @@ export interface CubeStoreState {
   exitPlayback: () => void;
   cancel: () => void;
   clearError: () => void;
-  notify: (text: string, tone?: ToastMessage['tone']) => void;
+  notify: (text: string | LocalizedText, tone?: ToastMessage['tone']) => void;
+  notifyKey: (key: MessageKey, params?: Params, tone?: ToastMessage['tone']) => void;
 }
 
 type Task = () => Promise<void>;
@@ -143,7 +151,7 @@ export const useCubeStore = create<CubeStoreState>()((set, get) => {
           playbackRunning = false;
           set({
             status: 'ERROR',
-            error: err instanceof Error ? err.message : String(err),
+            error: { text: err instanceof Error ? err.message : String(err) },
           });
         }
       }
@@ -188,8 +196,17 @@ export const useCubeStore = create<CubeStoreState>()((set, get) => {
     return after;
   }
 
-  function notify(text: string, tone: ToastMessage['tone'] = 'info'): void {
-    set({ message: { text, tone, at: Date.now() } });
+  function notify(text: string | LocalizedText, tone: ToastMessage['tone'] = 'info'): void {
+    const payload: LocalizedText = typeof text === 'string' ? { text } : text;
+    set({ message: { ...payload, tone, at: Date.now() } });
+  }
+
+  function notifyKey(
+    key: MessageKey,
+    params?: Params,
+    tone: ToastMessage['tone'] = 'info',
+  ): void {
+    set({ message: { key, params, tone, at: Date.now() } });
   }
 
   /** 是否允许用户手动转动魔方 */
@@ -227,7 +244,7 @@ export const useCubeStore = create<CubeStoreState>()((set, get) => {
         cubeState: serializeState(state),
         moveCount,
       });
-      notify('自动还原完成', 'success');
+      notifyKey('toast.autoSolveDone', undefined, 'success');
       return;
     }
 
@@ -245,9 +262,9 @@ export const useCubeStore = create<CubeStoreState>()((set, get) => {
         cubeState: serializeState(state),
         moveCount,
       });
-      notify(`还原成功，用时 ${(timeMs / 1000).toFixed(2)} 秒`, 'success');
+      notifyKey('toast.solvedWithTime', { seconds: (timeMs / 1000).toFixed(2) }, 'success');
     } else {
-      notify('魔方已还原', 'success');
+      notifyKey('toast.solved', undefined, 'success');
     }
   }
 
@@ -296,7 +313,7 @@ export const useCubeStore = create<CubeStoreState>()((set, get) => {
       const current = get();
       if (current.size === size) return;
       if (current.busy) {
-        notify('请等待当前操作完成后再切换规格', 'warning');
+        notifyKey('toast.waitBusySwitch', undefined, 'warning');
         return;
       }
       if (current.scramble.length > 0 && !isSolved(current.state)) saveAbandonedSession();
@@ -323,12 +340,12 @@ export const useCubeStore = create<CubeStoreState>()((set, get) => {
       });
       getSceneDriver()?.rebuild(next);
       useTimerStore.getState().reset();
-      notify(`已切换到 ${size}×${size} 魔方`, 'info');
+      notifyKey('toast.switched', { size }, 'info');
     },
 
     resetCube: () => {
       if (get().busy) {
-        notify('请等待当前操作完成', 'warning');
+        notifyKey('toast.waitBusy', undefined, 'warning');
         return;
       }
       queue.length = 0;
@@ -354,18 +371,18 @@ export const useCubeStore = create<CubeStoreState>()((set, get) => {
 
     loadState: ({ size, cubeState, scramble }) => {
       if (get().busy) {
-        notify('请等待当前操作完成', 'warning');
+        notifyKey('toast.waitBusy', undefined, 'warning');
         return;
       }
       let next: CubeState;
       try {
         next = deserializeState(cubeState);
       } catch (err) {
-        notify(err instanceof Error ? err.message : '状态数据损坏，无法载入', 'error');
+        notify(err instanceof Error ? { text: err.message } : { key: 'toast.stateCorrupted' }, 'error');
         return;
       }
       if (next.size !== size) {
-        notify('记录中的魔方规格与数据不一致', 'error');
+        notifyKey('toast.sizeMismatch', undefined, 'error');
         return;
       }
       queue.length = 0;
@@ -393,20 +410,20 @@ export const useCubeStore = create<CubeStoreState>()((set, get) => {
       });
       getSceneDriver()?.rebuild(next);
       useTimerStore.getState().reset();
-      notify('已载入历史状态，可以继续练习', 'success');
+      notifyKey('toast.loaded', undefined, 'success');
     },
 
     rotate: (move) => {
       if (!canOperateManually()) {
         if (get().status === 'PAUSED') {
-          notify('当前处于还原播放模式，请先「退出播放」再手动操作', 'warning');
+          notifyKey('toast.manualBlockedPlayback', undefined, 'warning');
         } else if (get().status !== 'SOLVING') {
-          notify('当前状态不允许手动转动', 'warning');
+          notifyKey('toast.manualBlocked', undefined, 'warning');
         }
         return;
       }
       if (isSliceMove(move) && get().size === 2) {
-        notify('2×2 魔方没有中间层，无法执行 ' + movesToString([move]), 'warning');
+        notifyKey('toast.noSliceOn2x2', { move: movesToString([move]) }, 'warning');
         return;
       }
       enqueue(async () => {
@@ -430,7 +447,7 @@ export const useCubeStore = create<CubeStoreState>()((set, get) => {
       try {
         moves = simplifyMoves(parseAlgorithm(text));
       } catch (err) {
-        notify(err instanceof Error ? err.message : '公式解析失败', 'error');
+        notify(err instanceof Error ? { text: err.message } : { key: 'toast.parseFailed' }, 'error');
         return;
       }
       if (moves.length === 0) return;
@@ -441,7 +458,7 @@ export const useCubeStore = create<CubeStoreState>()((set, get) => {
       if (!canOperateManually()) return;
       const stack = get().undoStack;
       if (stack.length === 0) {
-        notify('没有可撤销的操作', 'info');
+        notifyKey('toast.nothingToUndo', undefined, 'info');
         return;
       }
       const move = stack[stack.length - 1];
@@ -461,7 +478,7 @@ export const useCubeStore = create<CubeStoreState>()((set, get) => {
       if (!canOperateManually()) return;
       const stack = get().redoStack;
       if (stack.length === 0) {
-        notify('没有可重做的操作', 'info');
+        notifyKey('toast.nothingToRedo', undefined, 'info');
         return;
       }
       const move = stack[stack.length - 1];
@@ -480,11 +497,11 @@ export const useCubeStore = create<CubeStoreState>()((set, get) => {
     runScramble: () => {
       const current = get();
       if (current.busy) {
-        notify('请等待当前操作完成', 'warning');
+        notifyKey('toast.waitBusy', undefined, 'warning');
         return;
       }
       if (current.solution.length > 0) {
-        notify('请先退出还原播放模式', 'warning');
+        notifyKey('toast.exitPlaybackFirst', undefined, 'warning');
         return;
       }
       if (current.scramble.length > 0 && !isSolved(current.state)) saveAbandonedSession();
@@ -522,26 +539,29 @@ export const useCubeStore = create<CubeStoreState>()((set, get) => {
         }
         const validation = validateState(get().state);
         if (!validation.valid) {
-          set({ status: 'ERROR', error: `打乱后状态非法：${validation.reason}` });
+          set({
+            status: 'ERROR',
+            error: { key: 'toast.scrambleInvalid', params: { reason: validation.reason ?? '' } },
+          });
           return;
         }
         set({ status: 'SCRAMBLED' });
-        notify('打乱完成，可以开始练习', 'success');
+        notifyKey('toast.scrambleDone', undefined, 'success');
       });
     },
 
     solve: async () => {
       const current = get();
       if (current.busy) {
-        notify('请等待当前操作完成', 'warning');
+        notifyKey('toast.waitBusy', undefined, 'warning');
         return;
       }
       if (isSolved(current.state)) {
-        notify('魔方已经还原，无需求解', 'info');
+        notifyKey('toast.alreadySolved', undefined, 'info');
         return;
       }
       if (current.solution.length > 0 && current.solutionIndex < current.solution.length) {
-        notify('已有可用解法，可直接播放或重置进度', 'info');
+        notifyKey('toast.solutionExists', undefined, 'info');
         return;
       }
 
@@ -552,7 +572,7 @@ export const useCubeStore = create<CubeStoreState>()((set, get) => {
         const outcome = await solverClient.solve(snapshot);
         // 二次验证：即使 Worker 已验证，这里再确认一次
         if (!verifySolution(snapshot, outcome.moves)) {
-          throw new Error('求解结果验证失败，已拒绝播放');
+          throw new Error(t('toast.verifyFailed'));
         }
         set({
           solution: outcome.moves,
@@ -563,11 +583,11 @@ export const useCubeStore = create<CubeStoreState>()((set, get) => {
           sessionMode: 'auto',
           status: 'PAUSED',
         });
-        notify(`解法已就绪，共 ${outcome.moves.length} 步`, 'success');
+        notifyKey('toast.solutionReady', { n: outcome.moves.length }, 'success');
       } catch (err) {
         set({
           status: 'ERROR',
-          error: err instanceof Error ? err.message : '求解失败',
+          error: err instanceof Error ? { text: err.message } : { key: 'toast.solveFailed' },
         });
       }
     },
@@ -575,12 +595,12 @@ export const useCubeStore = create<CubeStoreState>()((set, get) => {
     play: () => {
       const { solution, solutionIndex, status } = get();
       if (solution.length === 0) {
-        notify('请先点击「求解」生成还原步骤', 'info');
+        notifyKey('toast.needSolveFirst', undefined, 'info');
         return;
       }
       if (status === 'PLAYING') return;
       if (solutionIndex >= solution.length) {
-        notify('还原步骤已全部播放完毕', 'info');
+        notifyKey('toast.playbackFinished', undefined, 'info');
         return;
       }
       playbackRunning = true;
@@ -598,7 +618,7 @@ export const useCubeStore = create<CubeStoreState>()((set, get) => {
           if (isSolved(get().state)) {
             handleSolved('auto');
           } else {
-            set({ status: 'ERROR', error: '还原播放结束后魔方未还原' });
+            set({ status: 'ERROR', error: { key: 'toast.playbackNotSolved' } });
           }
         } else {
           set({ status: 'PAUSED' });
@@ -620,11 +640,11 @@ export const useCubeStore = create<CubeStoreState>()((set, get) => {
       const { solution, solutionIndex, status } = get();
       if (solution.length === 0) return;
       if (status === 'PLAYING') {
-        notify('请先暂停再单步执行', 'warning');
+        notifyKey('toast.pauseFirstStep', undefined, 'warning');
         return;
       }
       if (solutionIndex >= solution.length) {
-        notify('已经是最后一步', 'info');
+        notifyKey('toast.atLastStep', undefined, 'info');
         return;
       }
       enqueue(async () => {
@@ -643,11 +663,11 @@ export const useCubeStore = create<CubeStoreState>()((set, get) => {
       const { solution, solutionIndex, status } = get();
       if (solution.length === 0) return;
       if (status === 'PLAYING') {
-        notify('请先暂停再单步执行', 'warning');
+        notifyKey('toast.pauseFirstStep', undefined, 'warning');
         return;
       }
       if (solutionIndex <= 0) {
-        notify('已经是第一步', 'info');
+        notifyKey('toast.atFirstStep', undefined, 'info');
         return;
       }
       enqueue(async () => {
@@ -662,7 +682,7 @@ export const useCubeStore = create<CubeStoreState>()((set, get) => {
       const { playbackBase, solution } = get();
       if (!playbackBase || solution.length === 0) return;
       if (get().status === 'PLAYING') {
-        notify('请先暂停再重置进度', 'warning');
+        notifyKey('toast.pauseFirstReset', undefined, 'warning');
         return;
       }
       enqueue(async () => {
@@ -685,7 +705,7 @@ export const useCubeStore = create<CubeStoreState>()((set, get) => {
         sessionMode: 'practice',
         status: isSolved(state) ? 'IDLE' : 'MANUAL',
       });
-      notify('已退出还原播放模式，可手动操作', 'info');
+      notifyKey('toast.exitedPlayback', undefined, 'info');
     },
 
     cancel: () => {
@@ -698,7 +718,7 @@ export const useCubeStore = create<CubeStoreState>()((set, get) => {
       if (status === 'PLAYING') set({ status: 'PAUSED' });
       else if (solution.length > 0 && solutionIndex < solution.length) set({ status: 'PAUSED' });
       else if (status === 'SCRAMBLING') set({ status: isSolved(get().state) ? 'IDLE' : 'SCRAMBLED' });
-      notify('已取消当前操作', 'info');
+      notifyKey('toast.cancelled', undefined, 'info');
     },
 
     clearError: () => {
@@ -707,5 +727,6 @@ export const useCubeStore = create<CubeStoreState>()((set, get) => {
     },
 
     notify,
+    notifyKey,
   };
 });

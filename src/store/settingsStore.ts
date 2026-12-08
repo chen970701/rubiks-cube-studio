@@ -2,6 +2,7 @@
  * 用户偏好设置（LocalStorage 持久化）。
  */
 import { create } from 'zustand';
+import { setLocale, type Locale } from '../i18n/core';
 
 export type PlaybackSpeed = 'slow' | 'normal' | 'fast';
 
@@ -18,11 +19,14 @@ export interface SettingsState {
   showNet: boolean;
   /** 是否启用键盘快捷键 */
   keyboardEnabled: boolean;
+  /** 界面语言（默认中文） */
+  locale: Locale;
   setAnimationMs: (ms: number) => void;
   setScrambleRange: (size: 2 | 3, min: number, max: number) => void;
   setPlaybackSpeed: (speed: PlaybackSpeed) => void;
   setShowNet: (show: boolean) => void;
   setKeyboardEnabled: (enabled: boolean) => void;
+  setLocale: (locale: Locale) => void;
   reset: () => void;
 }
 
@@ -42,6 +46,7 @@ const DEFAULTS = {
   playbackSpeed: 'normal' as PlaybackSpeed,
   showNet: true,
   keyboardEnabled: true,
+  locale: 'zh' as Locale,
 };
 
 function load(): typeof DEFAULTS {
@@ -62,6 +67,7 @@ function load(): typeof DEFAULTS {
       playbackSpeed: isSpeed(parsed.playbackSpeed) ? parsed.playbackSpeed : DEFAULTS.playbackSpeed,
       showNet: parsed.showNet ?? DEFAULTS.showNet,
       keyboardEnabled: parsed.keyboardEnabled ?? DEFAULTS.keyboardEnabled,
+      locale: isLocale(parsed.locale) ? parsed.locale : DEFAULTS.locale,
     };
   } catch {
     return { ...DEFAULTS };
@@ -77,6 +83,10 @@ function isSpeed(v: unknown): v is PlaybackSpeed {
   return v === 'slow' || v === 'normal' || v === 'fast';
 }
 
+function isLocale(v: unknown): v is Locale {
+  return v === 'zh' || v === 'en';
+}
+
 function save(state: typeof DEFAULTS): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -85,8 +95,12 @@ function save(state: typeof DEFAULTS): void {
   }
 }
 
+const initial = load();
+// 启动时把持久化的语言同步给 i18n 核心（引擎与 store 的文案都依赖它）
+setLocale(initial.locale);
+
 export const useSettingsStore = create<SettingsState>((set, get) => ({
-  ...load(),
+  ...initial,
 
   setAnimationMs: (ms) => {
     set({ animationMs: clamp(ms, 0, 1000) });
@@ -115,8 +129,16 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     persist(get);
   },
 
+  setLocale: (locale) => {
+    setLocale(locale);
+    set({ locale });
+    persist(get);
+  },
+
+  // 「恢复默认」只重置手感与显示相关设置，不改动界面语言
   reset: () => {
-    set({ ...DEFAULTS });
+    const { locale } = get();
+    set({ ...DEFAULTS, locale });
     persist(get);
   },
 }));
@@ -130,5 +152,6 @@ function persist(get: () => SettingsState): void {
     playbackSpeed: s.playbackSpeed,
     showNet: s.showNet,
     keyboardEnabled: s.keyboardEnabled,
+    locale: s.locale,
   });
 }

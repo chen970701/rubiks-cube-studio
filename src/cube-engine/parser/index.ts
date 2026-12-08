@@ -12,6 +12,7 @@
  * 遇到无法识别的记号会抛出带位置信息的错误。
  */
 import type { Move, MoveFace } from '../types';
+import { t } from '../../i18n/core';
 
 const TOKEN_RE = /([URFDLBMES])(2'|'|2)?/g;
 
@@ -19,7 +20,7 @@ const TOKEN_RE = /([URFDLBMES])(2'|'|2)?/g;
 export function parseMove(token: string): Move {
   const trimmed = token.trim();
   const match = /^([URFDLBMES])(2'|'|2)?$/.exec(trimmed);
-  if (!match) throw new Error(`无法识别的转动记号："${token}"`);
+  if (!match) throw new Error(t('engine.parse.badToken', { token }));
   const face = match[1] as MoveFace;
   const suffix = match[2];
   if (!suffix || suffix === '') return { face, turns: 1 };
@@ -38,7 +39,7 @@ export function parseAlgorithm(text: string): Move[] {
     // 两次匹配之间只允许出现空白
     const gap = text.slice(cursor, match.index);
     if (gap.trim() !== '') {
-      throw new Error(`公式中存在无法识别的内容："${gap.trim()}"（位置 ${cursor}）`);
+      throw new Error(t('engine.parse.badContent', { text: gap.trim(), pos: cursor }));
     }
     moves.push(parseMove(match[0]));
     cursor = match.index + match[0].length;
@@ -46,7 +47,7 @@ export function parseAlgorithm(text: string): Move[] {
 
   const tail = text.slice(cursor);
   if (tail.trim() !== '') {
-    throw new Error(`公式中存在无法识别的内容："${tail.trim()}"（位置 ${cursor}）`);
+    throw new Error(t('engine.parse.badContent', { text: tail.trim(), pos: cursor }));
   }
 
   return moves;

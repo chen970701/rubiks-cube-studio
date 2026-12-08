@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Info, XCircle } from 'lucide-react';
 import { useCubeStore } from '../../store/cubeStore';
+import { useT } from '../../i18n';
 import { clsx } from './clsx';
 
 const TONE_STYLES = {
@@ -19,6 +20,7 @@ const TONE_ICONS = {
 
 /** 顶部轻量提示条，3 秒后自动消失 */
 export function Toast() {
+  const t = useT();
   const message = useCubeStore((s) => s.message);
   const [visible, setVisible] = useState(false);
 
@@ -31,6 +33,8 @@ export function Toast() {
 
   if (!message || !visible) return null;
   const Icon = TONE_ICONS[message.tone];
+  // 有 key 时按当前语言翻译，切换语言后已显示的提示也会跟着变
+  const text = message.key ? t(message.key, message.params) : (message.text ?? '');
 
   return (
     <div className="pointer-events-none absolute left-1/2 top-4 z-30 -translate-x-1/2">
@@ -42,7 +46,7 @@ export function Toast() {
         )}
       >
         <Icon className="h-3.5 w-3.5 shrink-0" />
-        <span>{message.text}</span>
+        <span>{text}</span>
       </div>
     </div>
   );

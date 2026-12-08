@@ -96,16 +96,6 @@ export function areOpposite(a: MoveFace, b: MoveFace): boolean {
   return MOVE_SPECS[a].axis === MOVE_SPECS[b].axis && a !== b;
 }
 
-/** 面的中文名，用于 UI 提示 */
-export const FACE_LABELS: Record<Face, string> = {
-  U: '上',
-  R: '右',
-  F: '前',
-  D: '下',
-  L: '左',
-  B: '后',
-};
-
 /** 标准配色（十六进制）。UI 与 3D 材质共用。 */
 export const FACE_COLORS: Record<Face, string> = {
   U: '#f5f7fa', // 白

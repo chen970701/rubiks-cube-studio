@@ -2,6 +2,7 @@
  * 状态合法性验证入口。
  */
 import type { CubeSize, CubeState, ValidationResult } from '../types';
+import { t } from '../../i18n/core';
 import { validateFacelets } from '../core/analysis';
 import { toFaceletString } from '../core/facelets';
 import { normalizeCenters } from '../core/orientation';
@@ -23,7 +24,7 @@ export function validateState(state: CubeState): ValidationResult {
   } catch (err) {
     return {
       valid: false,
-      reason: err instanceof Error ? err.message : '未知错误',
+      reason: err instanceof Error ? err.message : t('engine.common.unknownError'),
     };
   }
 }

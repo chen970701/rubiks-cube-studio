@@ -92,7 +92,6 @@ export {
   FACES,
   FACE_SPECS,
   FACE_COLORS,
-  FACE_LABELS,
   faceFromNormal,
   faceFromAxisSign,
   areOpposite,

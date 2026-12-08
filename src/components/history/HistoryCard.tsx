@@ -4,14 +4,15 @@ import type { HistoryRecord } from '../../services/historyDb';
 import { useCubeStore } from '../../store/cubeStore';
 import { formatTime } from '../../store/timerStore';
 import { selectAverageTime, selectBestTime, selectBySize, useHistoryStore } from '../../store/historyStore';
+import { useT, type MessageKey } from '../../i18n';
 import { Button } from '../common/Button';
 import { Card } from '../common/Card';
 import { clsx } from '../common/clsx';
 
-const MODE_LABEL: Record<HistoryRecord['mode'], string> = {
-  speed: '竞速',
-  practice: '练习',
-  auto: '自动还原',
+const MODE_LABEL_KEY: Record<HistoryRecord['mode'], MessageKey> = {
+  speed: 'history.mode.speed',
+  practice: 'history.mode.practice',
+  auto: 'history.mode.auto',
 };
 
 function formatDate(ts: number): string {
@@ -22,6 +23,7 @@ function formatDate(ts: number): string {
 
 /** 历史记录面板 */
 export function HistoryCard() {
+  const t = useT();
   const records = useHistoryStore((s) => s.records);
   const loading = useHistoryStore((s) => s.loading);
   const remove = useHistoryStore((s) => s.remove);
@@ -39,8 +41,8 @@ export function HistoryCard() {
   return (
     <>
       <Card
-        title="成绩与历史"
-        subtitle={`${size}×${size} · 共 ${list.length} 条`}
+        title={t('history.title')}
+        subtitle={t('history.subtitle', { size, n: list.length })}
         icon={<History className="h-4 w-4" />}
         actions={
           list.length > 0 ? (
@@ -54,15 +56,15 @@ export function HistoryCard() {
                     setConfirmClear(false);
                   }}
                 >
-                  确认清空
+                  {t('history.confirmClear')}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setConfirmClear(false)}>
-                  取消
+                  {t('history.cancel')}
                 </Button>
               </div>
             ) : (
               <Button size="sm" variant="ghost" onClick={() => setConfirmClear(true)}>
-                清空
+                {t('history.clear')}
               </Button>
             )
           ) : null
@@ -70,13 +72,13 @@ export function HistoryCard() {
       >
         <div className="mb-3 grid grid-cols-2 gap-2">
           <div className="rounded-lg border border-[#1c222b] bg-[#0d1015] px-3 py-2">
-            <div className="text-[10.5px] text-slate-500">最好成绩</div>
+            <div className="text-[10.5px] text-slate-500">{t('history.best')}</div>
             <div className="mt-0.5 font-mono text-[14px] text-sky-300">
               {best === null ? '—' : formatTime(best)}
             </div>
           </div>
           <div className="rounded-lg border border-[#1c222b] bg-[#0d1015] px-3 py-2">
-            <div className="text-[10.5px] text-slate-500">平均成绩</div>
+            <div className="text-[10.5px] text-slate-500">{t('history.average')}</div>
             <div className="mt-0.5 font-mono text-[14px] text-slate-300">
               {average === null ? '—' : formatTime(average)}
             </div>
@@ -84,11 +86,11 @@ export function HistoryCard() {
         </div>
 
         {loading ? (
-          <div className="py-6 text-center text-[12px] text-slate-600">加载中…</div>
+          <div className="py-6 text-center text-[12px] text-slate-600">{t('history.loading')}</div>
         ) : list.length === 0 ? (
           <div className="rounded-lg border border-dashed border-[#1c222b] py-6 text-center">
-            <p className="text-[12px] text-slate-500">暂无记录</p>
-            <p className="mt-1 text-[11px] text-slate-600">完成一次练习或自动还原后会自动保存</p>
+            <p className="text-[12px] text-slate-500">{t('history.empty')}</p>
+            <p className="mt-1 text-[11px] text-slate-600">{t('history.emptyHint')}</p>
           </div>
         ) : (
           <ul className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
@@ -107,19 +109,19 @@ export function HistoryCard() {
                           : 'bg-slate-700/40 text-slate-400',
                       )}
                     >
-                      {record.completed ? MODE_LABEL[record.mode] : '未完成'}
+                      {record.completed ? t(MODE_LABEL_KEY[record.mode]) : t('history.incomplete')}
                     </span>
                     <span className="font-mono text-[12.5px] text-slate-200">
                       {record.timeMs === null ? '—' : formatTime(record.timeMs)}
                     </span>
                   </div>
                   <div className="mt-0.5 truncate text-[10.5px] text-slate-600">
-                    {formatDate(record.timestamp)} · {record.moveCount} 步
+                    {formatDate(record.timestamp)} · {t('history.moves', { n: record.moveCount })}
                   </div>
                 </div>
                 <button
                   type="button"
-                  title="查看详情"
+                  title={t('history.viewDetail')}
                   onClick={() => setDetail(record)}
                   className="flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-[#171c24] hover:text-slate-200"
                 >
@@ -127,7 +129,7 @@ export function HistoryCard() {
                 </button>
                 <button
                   type="button"
-                  title="载入该状态并继续练习"
+                  title={t('history.loadState')}
                   onClick={() =>
                     loadState({
                       size: record.size,
@@ -141,7 +143,7 @@ export function HistoryCard() {
                 </button>
                 <button
                   type="button"
-                  title="删除"
+                  title={t('history.delete')}
                   onClick={() => void remove(record.id)}
                   className="flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-rose-500/10 hover:text-rose-300"
                 >
@@ -165,6 +167,7 @@ function HistoryDetailModal({
   readonly record: HistoryRecord;
   readonly onClose: () => void;
 }) {
+  const t = useT();
   const loadState = useCubeStore((s) => s.loadState);
 
   return (
@@ -178,10 +181,10 @@ function HistoryDetailModal({
       >
         <header className="flex items-center justify-between border-b border-[#1a2029] px-5 py-3.5">
           <div>
-            <h3 className="text-[14px] font-semibold text-slate-100">记录详情</h3>
+            <h3 className="text-[14px] font-semibold text-slate-100">{t('history.detailTitle')}</h3>
             <p className="mt-0.5 text-[11px] text-slate-500">
               {formatDate(record.timestamp)} · {record.size}×{record.size} ·{' '}
-              {record.completed ? MODE_LABEL[record.mode] : '未完成'}
+              {record.completed ? t(MODE_LABEL_KEY[record.mode]) : t('history.incomplete')}
             </p>
           </div>
           <button
@@ -194,20 +197,20 @@ function HistoryDetailModal({
         </header>
 
         <div className="space-y-3 px-5 py-4">
-          <Field label="完成时间">
+          <Field label={t('history.fieldTime')}>
             <span className="font-mono text-slate-200">
               {record.timeMs === null ? '—' : formatTime(record.timeMs)}
             </span>
           </Field>
-          <Field label="手动步数">
+          <Field label={t('history.fieldMoves')}>
             <span className="font-mono text-slate-200">{record.moveCount}</span>
           </Field>
-          <Field label="打乱公式">
+          <Field label={t('history.fieldScramble')}>
             <code className="block max-h-24 overflow-y-auto rounded border border-[#1c222b] bg-[#0d1015] p-2 font-mono text-[11.5px] leading-relaxed text-slate-300">
               {record.scramble || '—'}
             </code>
           </Field>
-          <Field label={`求解公式（${record.solutionSteps} 步）`}>
+          <Field label={t('history.fieldSolution', { n: record.solutionSteps })}>
             <code className="block max-h-24 overflow-y-auto rounded border border-[#1c222b] bg-[#0d1015] p-2 font-mono text-[11.5px] leading-relaxed text-slate-300">
               {record.solution || '—'}
             </code>
@@ -216,7 +219,7 @@ function HistoryDetailModal({
 
         <footer className="flex justify-end gap-2 border-t border-[#1a2029] px-5 py-3">
           <Button variant="ghost" onClick={onClose}>
-            关闭
+            {t('history.close')}
           </Button>
           <Button
             variant="primary"
@@ -230,7 +233,7 @@ function HistoryDetailModal({
               onClose();
             }}
           >
-            载入并练习
+            {t('history.loadAndPractice')}
           </Button>
         </footer>
       </div>

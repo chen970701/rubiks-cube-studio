@@ -12,6 +12,7 @@
 import { IDENTITY, mulMat, mulVec, rotMat } from './math';
 import { rotateWholeCube } from './state';
 import type { CubeState, Mat3i, Vec3i } from '../types';
+import { t } from '../../i18n/core';
 
 const ROTATIONS: Mat3i[] = buildRotations();
 
@@ -58,7 +59,7 @@ function homeNormal(home: Vec3i, n: number): Vec3i {
       return v;
     }
   }
-  throw new Error('该 cubie 不是中心块');
+  throw new Error(t('engine.orientation.notCenter'));
 }
 
 /**
@@ -95,6 +96,6 @@ export function findCenterNormalization(state: CubeState): Mat3i | null {
 /** 便捷方法：返回中心块归位后的状态与所用旋转 */
 export function normalizeCenters(state: CubeState): { state: CubeState; rotation: Mat3i } {
   const g = findCenterNormalization(state);
-  if (!g) throw new Error('魔方状态非法：中心块不构成整体旋转，无法归一化');
+  if (!g) throw new Error(t('engine.orientation.notRigid'));
   return { state: rotateWholeCube(state, g), rotation: g };
 }

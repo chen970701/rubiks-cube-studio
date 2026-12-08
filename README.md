@@ -1,5 +1,9 @@
 # Rubik's Cube Studio
 
+> 🌐 **语言 / Languages**：**简体中文** · [English](./README.en.md)
+>
+> 🚀 **在线演示 / Live demo**：<https://chen970701.github.io/rubiks-cube-studio/>
+
 3D 魔方模拟器 · 魔方练习工具 · 魔方自动求解器。
 
 支持 2×2 与 3×3，底层架构可扩展到 4×4 / 5×5。
@@ -16,6 +20,10 @@ npm run typecheck  # 仅类型检查
 ```
 
 ## 功能
+
+**界面语言**
+- 中文（默认）与英文，可在顶部导航栏或设置弹窗中切换
+- 选择会被记住（LocalStorage），切换后立即生效 —— 包括提示条、报错，以及求解 Worker 内部产生的文案
 
 **3D 魔方**
 - 真实 Three.js 模型：2×2 为 8 个角块 / 24 张贴纸，3×3 为 26 个 cubie / 54 张贴纸
@@ -59,6 +67,7 @@ src/
 │   ├── validation/       # 状态合法性验证
 │   ├── solver/           # 2×2 IDA*、3×3 Kociemba、统一入口与解法验证
 │   └── types/
+├── i18n/                 # 零依赖的国际化核心（中 / 英）+ React hook
 ├── three/                # 3D 渲染层（只读状态，不持有状态）
 │   ├── CubieLayout.ts    # 状态 → 渲染数据（纯函数）
 │   ├── dragResolver.ts   # 拖动 → 转动（纯函数）
@@ -86,6 +95,9 @@ cubie 挂回根节点，再由新的逻辑状态重新 `sync()` 全部 cubie。�
 **状态机**：`IDLE / SCRAMBLING / SCRAMBLED / SOLVING / PLAYING / PAUSED / MANUAL / SOLVED / ERROR`，
 各状态下允许的操作由 store 统一判定（例如播放中不允许手动转动，需先退出播放）。
 
+**国际化**：`src/i18n/core.ts` 不依赖任何库，因此纯逻辑引擎也能用它翻译会显示在界面上的报错；
+组件通过 `useT()` 订阅语言；语言还会同步进求解 Worker（Worker 有独立的模块实例）。
+
 ### 依赖说明
 
 - `three`：3D 渲染。未使用 React Three Fiber —— 魔方动画需要命令式地挂载旋转组并回写离散坐标，
@@ -112,6 +124,7 @@ npm test
 - 3D：动画结束后 Mesh 坐标与逻辑状态一致、快速连续操作、动画中断、浮点误差
 - 拖动解析：各面各方向的拖动 → 转动；中间层拖动解析为 M / E / S；意图不明的拖动被拒绝
 - 持久化：保存、重新读取、删除、清空、未完成记录不被标记为完成
+- 国际化：中英词典键集合与占位符完全一致、默认中文、引擎报错跟随当前语言
 
 ## 已知限制
 
@@ -121,3 +134,8 @@ npm test
 - 仅实现 2×2 与 3×3；`CubeSize` 与网格坐标模型已按可扩展设计，但 4×4 / 5×5 的求解器尚未实现
 - 3×3 求解器首次初始化约需 1~2 秒（在 Worker 中执行，不阻塞 UI）
 - 界面为桌面端优先，未针对移动端触屏做适配
+
+## 部署
+
+推送到 `main` 后由 `.github/workflows/deploy-pages.yml` 自动执行：测试 → 构建 → 发布到 GitHub Pages。
+Vite 的 `base` 使用相对路径 `'./'`，因此产物可放在任意子路径或静态目录下。

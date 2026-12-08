@@ -15,6 +15,7 @@
 import type { CubeState, Face, Vec3i } from '../types';
 import { FACE_SPECS, FACES, faceFromNormal } from './faces';
 import { mulVec } from './math';
+import { t } from '../../i18n/core';
 
 /** 单个 cubie 在还原姿态下的贴纸定义 */
 export interface HomeSticker {
@@ -33,7 +34,7 @@ export function homeStickers(home: Vec3i, n: number): HomeSticker[] {
     const normal: [number, number, number] = [0, 0, 0];
     normal[axis] = v === n - 1 ? 1 : -1;
     const face = faceFromNormal(normal as Vec3i);
-    if (!face) throw new Error('无法从 home 坐标推导贴纸朝向');
+    if (!face) throw new Error(t('engine.facelets.cannotDerive'));
     stickers.push({ localNormal: normal as Vec3i, face });
   }
   return stickers;
@@ -97,7 +98,7 @@ export function toFaceletString(state: CubeState): string {
     for (const sticker of homeStickers(cubie.home, n)) {
       const worldNormal = mulVec(cubie.rot, sticker.localNormal);
       const face = faceFromNormal(worldNormal);
-      if (!face) throw new Error('贴纸法线非法');
+      if (!face) throw new Error(t('engine.facelets.badNormal'));
 
       // 结构性校验：贴纸法线必须指向 cubie 所在位置的外侧，
       // 否则说明 cubie 的 pos 与 rot 不自洽（状态已损坏）。
@@ -106,19 +107,17 @@ export function toFaceletString(state: CubeState): string {
         if (dir === 0) continue;
         const expected = dir > 0 ? n - 1 : 0;
         if (cubie.pos[axis] !== expected) {
-          throw new Error(
-            `cubie #${cubie.id} 的贴纸朝向与位置不自洽（状态损坏）`,
-          );
+          throw new Error(t('engine.facelets.inconsistent', { id: cubie.id }));
         }
       }
 
       const idx = faceletIndex(face, cubie.pos, n);
-      if (result[idx] !== undefined) throw new Error('同一格出现两张贴纸，状态损坏');
+      if (result[idx] !== undefined) throw new Error(t('engine.facelets.duplicate'));
       result[idx] = sticker.face;
     }
   }
 
-  if (result.some((v) => v === undefined)) throw new Error('facelet 覆盖不完整');
+  if (result.some((v) => v === undefined)) throw new Error(t('engine.facelets.incomplete'));
   return result.join('');
 }
 

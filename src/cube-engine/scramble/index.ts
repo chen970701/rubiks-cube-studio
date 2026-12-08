@@ -10,6 +10,7 @@
  */
 import type { CubeSize, Face, Move, ScrambleOptions } from '../types';
 import { areOpposite } from '../core/faces';
+import { t } from '../../i18n/core';
 
 export const DEFAULT_SCRAMBLE_RANGE: Record<CubeSize, { min: number; max: number }> = {
   2: { min: 11, max: 20 },
@@ -52,7 +53,7 @@ export function generateScramble(size: CubeSize, options: ScrambleOptions = {}):
   let guard = 0;
   while (moves.length < length) {
     if (guard++ > length * 50) {
-      throw new Error('打乱生成失败：约束过紧');
+      throw new Error(t('engine.scramble.tooTight'));
     }
     const face = FACES[Math.floor(random() * FACES.length)];
     const turns = TURNS[Math.floor(random() * TURNS.length)];

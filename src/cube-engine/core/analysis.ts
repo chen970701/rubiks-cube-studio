@@ -12,6 +12,7 @@ import type { Axis, CubeSize, CubieCoordinates, Face, ValidationResult, Vec3i } 
 import { faceFromAxisSign } from './faces';
 import { faceletIndex } from './facelets';
 import { permutationParity } from './math';
+import { t } from '../../i18n/core';
 
 /** 角块槽位顺序（Kociemba） */
 export const CORNER_NAMES = ['URF', 'UFL', 'ULB', 'UBR', 'DFR', 'DLF', 'DBL', 'DRB'] as const;
@@ -207,13 +208,13 @@ export function deriveCoordinates(facelets: string, n: CubeSize): CubieCoordinat
 export function validateFacelets(facelets: string, n: CubeSize): ValidationResult {
   const perFace = n * n;
   if (facelets.length !== 6 * perFace) {
-    return { valid: false, reason: `facelet 长度应为 ${6 * perFace}，实际为 ${facelets.length}` };
+    return { valid: false, reason: t('engine.analysis.badLength', { expected: 6 * perFace, actual: facelets.length }) };
   }
 
   const counts: Record<string, number> = {};
   for (const ch of facelets) {
     if (!'URFDLB'.includes(ch)) {
-      return { valid: false, reason: `出现非法颜色字符 "${ch}"` };
+      return { valid: false, reason: t('engine.analysis.badChar', { ch }) };
     }
     counts[ch] = (counts[ch] ?? 0) + 1;
   }
@@ -221,29 +222,29 @@ export function validateFacelets(facelets: string, n: CubeSize): ValidationResul
     if ((counts[face] ?? 0) !== perFace) {
       return {
         valid: false,
-        reason: `颜色 ${face} 出现 ${counts[face] ?? 0} 次，应为 ${perFace} 次`,
+        reason: t('engine.analysis.badCount', { face, count: counts[face] ?? 0, expected: perFace }),
       };
     }
   }
 
   const { cp, co, ep, eo } = deriveCoordinates(facelets, n);
 
-  if (cp.some((v) => v < 0)) return { valid: false, reason: '存在无法识别的角块' };
-  if (new Set(cp).size !== 8) return { valid: false, reason: '角块排列重复或缺失' };
+  if (cp.some((v) => v < 0)) return { valid: false, reason: t('engine.analysis.unknownCorner') };
+  if (new Set(cp).size !== 8) return { valid: false, reason: t('engine.analysis.cornerDup') };
   const twist = co.reduce((a, b) => a + b, 0);
   if (twist % 3 !== 0) {
-    return { valid: false, reason: `角块扭转量之和为 ${twist}，不是 3 的倍数` };
+    return { valid: false, reason: t('engine.analysis.cornerTwist', { twist }) };
   }
 
   if (n === 3) {
-    if (ep.some((v) => v < 0)) return { valid: false, reason: '存在无法识别的棱块' };
-    if (new Set(ep).size !== 12) return { valid: false, reason: '棱块排列重复或缺失' };
+    if (ep.some((v) => v < 0)) return { valid: false, reason: t('engine.analysis.unknownEdge') };
+    if (new Set(ep).size !== 12) return { valid: false, reason: t('engine.analysis.edgeDup') };
     const flip = eo.reduce((a, b) => a + b, 0);
     if (flip % 2 !== 0) {
-      return { valid: false, reason: `棱块翻转量之和为 ${flip}，不是 2 的倍数` };
+      return { valid: false, reason: t('engine.analysis.edgeFlip', { flip }) };
     }
     if (permutationParity(cp) !== permutationParity(ep)) {
-      return { valid: false, reason: '角块与棱块排列奇偶性不一致' };
+      return { valid: false, reason: t('engine.analysis.parity') };
     }
   }
 

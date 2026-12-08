@@ -11,16 +11,23 @@ import { HistoryCard } from '../components/history/HistoryCard';
 import { SettingsModal } from '../components/SettingsModal';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import { useHistoryStore } from '../store/historyStore';
+import { useSettingsStore } from '../store/settingsStore';
 
 export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const loadHistory = useHistoryStore((s) => s.load);
+  const locale = useSettingsStore((s) => s.locale);
 
   useKeyboardShortcuts();
 
   useEffect(() => {
     void loadHistory();
   }, [loadHistory]);
+
+  // 让浏览器与读屏软件知道当前语言
+  useEffect(() => {
+    document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
+  }, [locale]);
 
   // Esc 关闭设置弹窗
   useEffect(() => {
