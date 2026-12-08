@@ -36,12 +36,8 @@ jobs:
       - name: 运行测试
         run: npm test
 
-      # 若仓库尚未开启 Pages，尝试自动开启（需要 pages: write 权限）
-      - name: 配置 GitHub Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-
+      # 不使用 actions/configure-pages：它需要 Pages 已被启用（且自动开启需要管理员权限），
+      # 而本项目用相对 base './'，也不需要它提供 base_path。
       - name: 构建静态产物
         run: npm run build
 
