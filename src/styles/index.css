@@ -10,6 +10,11 @@
 @layer base {
   :root {
     color-scheme: dark;
+    /* 安全区域变量：未支持 env() 的浏览器会回退到 0 */
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
   }
 
   html,
@@ -23,6 +28,25 @@
     background-color: #0b0d10;
     color: #e6e9ee;
     overflow: hidden;
+    /* 移动端：禁止整页橡皮筋回弹与横向溢出，避免手势与页面滚动打架 */
+    overscroll-behavior: none;
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /*
+   * 按钮 / 输入框使用 touch-action: manipulation：
+   * 关闭浏览器在这些元素上的双击缩放判定，否则连续快速点击（例如来回切换底部标签）
+   * 会被判定为双击而吞掉 click 事件。3D 画布有 .cube-canvas 单独覆盖为 none。
+   */
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  label {
+    touch-action: manipulation;
   }
 }
 
@@ -69,4 +93,73 @@
 
 .animate-fade-in-up {
   animation: fade-in-up 0.22s ease-out both;
+}
+
+/* ---------------------------------------------------------------------------
+   移动端
+   --------------------------------------------------------------------------- */
+
+/* 3D 画布：只在画布上禁用浏览器默认手势（滚动 / 双击缩放 / 捏合缩放），
+   页面其余部分仍保留原生滚动与缩放能力 */
+.cube-canvas {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* 触摸友好的按压反馈 */
+.touch-press {
+  transition:
+    transform 120ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.touch-press:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* 底部安全区：面板内容不被系统手势条遮挡 */
+.safe-bottom {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* 移动端隐藏滚动条但保留滚动 */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* 底部抽屉：展开 / 收起 */
+.sheet-backdrop {
+  transition: opacity 220ms ease;
+}
+
+.sheet-panel {
+  transition: height 240ms cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: height;
+}
+
+.sheet-panel.sheet-dragging {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-panel,
+  .sheet-backdrop,
+  .touch-press,
+  .animate-fade-in-up {
+    transition: none;
+    animation: none;
+  }
 }

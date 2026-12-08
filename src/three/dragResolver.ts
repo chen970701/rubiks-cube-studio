@@ -30,6 +30,15 @@ export interface DragInput {
    */
   readonly project: (dir: Vec3i) => { readonly x: number; readonly y: number };
   readonly size: CubeSize;
+  /**
+   * 最小拖动距离（像素）。缺省用 DRAG_THRESHOLD_PX；
+   * 触摸手势会传入更大的阈值，避免误触。
+   */
+  readonly thresholdPx?: number;
+  /**
+   * 方向匹配度下限（0 ~ 1）。缺省 0.35；触摸手势更严格。
+   */
+  readonly minScore?: number;
 }
 
 export type DragResult =
@@ -62,9 +71,11 @@ export function moveFromAxisAndLayer(
 /** 解析一次拖动 */
 export function resolveDragToMove(input: DragInput): DragResult {
   const { cubiePos, normal, screenDelta, project, size } = input;
+  const threshold = input.thresholdPx ?? DRAG_THRESHOLD_PX;
+  const minScore = input.minScore ?? 0.35;
 
   const length = Math.hypot(screenDelta.x, screenDelta.y);
-  if (length < DRAG_THRESHOLD_PX) return { ok: false, reason: 'too-short' };
+  if (length < threshold) return { ok: false, reason: 'too-short' };
 
   // 命中面内的两个切向轴
   const tangents: Vec3i[] = [];
@@ -94,7 +105,7 @@ export function resolveDragToMove(input: DragInput): DragResult {
     }
   }
 
-  if (!bestTangent || bestScore < 0.35) return { ok: false, reason: 'ambiguous' };
+  if (!bestTangent || bestScore < minScore) return { ok: false, reason: 'ambiguous' };
 
   // 转轴 A = n × t
   const a = cross(normal, bestTangent);

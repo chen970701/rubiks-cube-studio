@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Keyboard, X } from 'lucide-react';
-import { useSettingsStore, type PlaybackSpeed } from '../store/settingsStore';
-import { useT, type Locale, type MessageKey } from '../i18n';
+import { useSettingsStore } from '../store/settingsStore';
+import { useT, type MessageKey } from '../i18n';
 import { Button } from './common/Button';
 import { clsx } from './common/clsx';
+import { SettingsFields } from './settings/SettingsFields';
 
 const SHORTCUTS: { readonly keys: string; readonly descKey: MessageKey }[] = [
   { keys: 'R L U D F B', descKey: 'shortcut.faces' },
@@ -19,25 +20,14 @@ const SHORTCUTS: { readonly keys: string; readonly descKey: MessageKey }[] = [
   { keys: 'Double-click empty space', descKey: 'shortcut.dblclick' },
 ];
 
-const SPEEDS: { readonly key: PlaybackSpeed; readonly labelKey: MessageKey }[] = [
-  { key: 'slow', labelKey: 'settings.speed.slow' },
-  { key: 'normal', labelKey: 'settings.speed.normal' },
-  { key: 'fast', labelKey: 'settings.speed.fast' },
-];
-
-const LOCALES: { readonly key: Locale; readonly label: string }[] = [
-  { key: 'zh', label: '中文' },
-  { key: 'en', label: 'English' },
-];
-
 interface SettingsModalProps {
   readonly onClose: () => void;
 }
 
-/** 设置弹窗：界面语言、动画速度、打乱步数、快捷键说明 */
+/** 桌面 / 平板设置弹窗：通用设置（与移动端共用）+ 快捷键说明 */
 export function SettingsModal({ onClose }: SettingsModalProps) {
   const t = useT();
-  const settings = useSettingsStore();
+  const reset = useSettingsStore((s) => s.reset);
   const [tab, setTab] = useState<'general' | 'shortcuts'>('general');
 
   return (
@@ -84,123 +74,7 @@ export function SettingsModal({ onClose }: SettingsModalProps) {
 
         <div className="max-h-[70vh] overflow-y-auto px-5 py-4">
           {tab === 'general' ? (
-            <div className="space-y-5">
-              <Row label={t('settings.language')} hint={t('settings.languageHint')}>
-                <div className="flex rounded-lg border border-[#1c222b] bg-[#0d1015] p-0.5">
-                  {LOCALES.map((item) => (
-                    <button
-                      key={item.key}
-                      type="button"
-                      onClick={() => settings.setLocale(item.key)}
-                      className={clsx(
-                        'h-7 rounded-md px-3 text-[12px] transition-colors',
-                        settings.locale === item.key
-                          ? 'bg-sky-500/20 text-sky-300'
-                          : 'text-slate-500 hover:text-slate-300',
-                      )}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
-              </Row>
-
-              <Row label={t('settings.animLabel')} hint={`${settings.animationMs} ms`}>
-                <input
-                  type="range"
-                  min={0}
-                  max={600}
-                  step={10}
-                  value={settings.animationMs}
-                  onChange={(e) => settings.setAnimationMs(Number(e.target.value))}
-                  className="w-52 accent-sky-500"
-                />
-              </Row>
-
-              <Row label={t('settings.playbackLabel')} hint={t('settings.playbackHint')}>
-                <div className="flex rounded-lg border border-[#1c222b] bg-[#0d1015] p-0.5">
-                  {SPEEDS.map((item) => (
-                    <button
-                      key={item.key}
-                      type="button"
-                      onClick={() => settings.setPlaybackSpeed(item.key)}
-                      className={clsx(
-                        'h-7 rounded-md px-3 text-[12px] transition-colors',
-                        settings.playbackSpeed === item.key
-                          ? 'bg-sky-500/20 text-sky-300'
-                          : 'text-slate-500 hover:text-slate-300',
-                      )}
-                    >
-                      {t(item.labelKey)}
-                    </button>
-                  ))}
-                </div>
-              </Row>
-
-              <Row label={t('settings.scramble2')} hint={`${settings.scramble2.min} ~ ${settings.scramble2.max}`}>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    min={1}
-                    max={60}
-                    value={settings.scramble2.min}
-                    onChange={(e) =>
-                      settings.setScrambleRange(2, Number(e.target.value), settings.scramble2.max)
-                    }
-                    className="h-8 w-16 rounded-lg border border-[#252d38] bg-[#0d1015] px-2 text-center font-mono text-[12px] text-slate-200 focus:border-sky-500/60 focus:outline-none"
-                  />
-                  <span className="text-slate-600">~</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={60}
-                    value={settings.scramble2.max}
-                    onChange={(e) =>
-                      settings.setScrambleRange(2, settings.scramble2.min, Number(e.target.value))
-                    }
-                    className="h-8 w-16 rounded-lg border border-[#252d38] bg-[#0d1015] px-2 text-center font-mono text-[12px] text-slate-200 focus:border-sky-500/60 focus:outline-none"
-                  />
-                </div>
-              </Row>
-
-              <Row label={t('settings.scramble3')} hint={`${settings.scramble3.min} ~ ${settings.scramble3.max}`}>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    min={1}
-                    max={60}
-                    value={settings.scramble3.min}
-                    onChange={(e) =>
-                      settings.setScrambleRange(3, Number(e.target.value), settings.scramble3.max)
-                    }
-                    className="h-8 w-16 rounded-lg border border-[#252d38] bg-[#0d1015] px-2 text-center font-mono text-[12px] text-slate-200 focus:border-sky-500/60 focus:outline-none"
-                  />
-                  <span className="text-slate-600">~</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={60}
-                    value={settings.scramble3.max}
-                    onChange={(e) =>
-                      settings.setScrambleRange(3, settings.scramble3.min, Number(e.target.value))
-                    }
-                    className="h-8 w-16 rounded-lg border border-[#252d38] bg-[#0d1015] px-2 text-center font-mono text-[12px] text-slate-200 focus:border-sky-500/60 focus:outline-none"
-                  />
-                </div>
-              </Row>
-
-              <Row label={t('settings.netLabel')} hint={t('settings.netHint')}>
-                <Toggle checked={settings.showNet} onChange={settings.setShowNet} />
-              </Row>
-
-              <Row label={t('settings.kbdLabel')} hint={t('settings.kbdHint')}>
-                <Toggle checked={settings.keyboardEnabled} onChange={settings.setKeyboardEnabled} />
-              </Row>
-
-              <p className="rounded-lg border border-[#1c222b] bg-[#0d1015] p-3 text-[11.5px] leading-relaxed text-slate-500">
-                {t('settings.note')}
-              </p>
-            </div>
+            <SettingsFields />
           ) : (
             <div className="space-y-1.5">
               {SHORTCUTS.map((item) => (
@@ -222,7 +96,7 @@ export function SettingsModal({ onClose }: SettingsModalProps) {
         </div>
 
         <footer className="flex justify-end gap-2 border-t border-[#1a2029] px-5 py-3">
-          <Button variant="ghost" onClick={() => settings.reset()}>
+          <Button variant="ghost" onClick={reset}>
             {t('settings.reset')}
           </Button>
           <Button variant="primary" onClick={onClose}>
@@ -231,53 +105,5 @@ export function SettingsModal({ onClose }: SettingsModalProps) {
         </footer>
       </div>
     </div>
-  );
-}
-
-function Row({
-  label,
-  hint,
-  children,
-}: {
-  readonly label: string;
-  readonly hint?: string;
-  readonly children: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-4">
-      <div>
-        <div className="text-[12.5px] text-slate-200">{label}</div>
-        {hint ? <div className="mt-0.5 text-[11px] text-slate-500">{hint}</div> : null}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function Toggle({
-  checked,
-  onChange,
-}: {
-  readonly checked: boolean;
-  readonly onChange: (next: boolean) => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className={clsx(
-        'relative h-5 w-9 rounded-full transition-colors',
-        checked ? 'bg-sky-500/80' : 'bg-[#232a33]',
-      )}
-    >
-      <span
-        className={clsx(
-          'absolute top-0.5 h-4 w-4 rounded-full bg-white transition-transform',
-          checked ? 'left-[18px]' : 'left-0.5',
-        )}
-      />
-    </button>
   );
 }

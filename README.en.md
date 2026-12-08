@@ -65,6 +65,46 @@ npm run typecheck  # type check only
 - History in IndexedDB: scramble, solution, time, mode and cube state; survives page reloads
 - View details, reload a state to practice again, delete a single record, clear all with confirmation
 
+## Mobile
+
+Mobile uses a **dedicated portrait layout** (not the desktop two-column layout squeezed onto a phone).
+The desktop UI and interactions are unchanged.
+
+**Layout** (width < 768px, or a touch device in landscape with height < 520px)
+- Top bar: logo, 2×2 / 3×3 switch, settings entry
+- Middle: the 3D cube (visual centre), with only a "reset view" button in the top-right corner
+- Below: the timer (large monospace digits — tap the digits to start / pause) and the common actions
+  (scramble, auto solve, undo, redo, reset)
+- Bottom navigation: Solve / Formula / History / Settings, which open a bottom sheet; drag the handle to
+  resize it, tap the active tab again to collapse it. Landscape phones use a side panel instead
+- The keyboard shortcut reference is hidden on mobile (desktop keyboard shortcuts themselves still work)
+
+**Touch gestures**
+
+| Gesture | Action |
+| --- | --- |
+| One finger dragged **on the cube surface** | Turns the corresponding layer (outer and middle layers) |
+| One finger dragged **on empty space** | Orbits the camera |
+| Two-finger pinch | Zoom |
+| Two-finger drag | Pan |
+| Double tap | Reset to the default view |
+
+Gesture rules:
+- The gesture type is decided **at the moment the finger goes down** (hit the cube = turn, hit empty space
+  = orbit), so sliding onto the cube mid-gesture never turns into a face turn
+- A second finger immediately cancels any unresolved turn gesture, so **two-finger gestures never turn the
+  cube**; if one finger remains afterwards it may only keep orbiting
+- A drag is only resolved once it passes a minimum threshold, and an ambiguous direction is rejected
+  rather than guessed; it is resolved at most once before the finger lifts
+- A turn gesture that starts while an animation is running is not lost: the press position is recorded and,
+  once the animation finishes and the logical state is written back, the hit test is **redone** before resolving
+- Touch pointers are handled entirely by a custom interaction layer, sharing the same operation queue and
+  the same logical state as the keyboard, the mouse, formula input and the solver
+
+**Responsive breakpoints**: phone `< 768px`, tablet `768–1023px`, desktop `≥ 1024px`; landscape phones
+use the mobile side-panel layout. `env(safe-area-inset-*)`, `100dvh` and `touch-action: none` on the canvas
+(the rest of the page still scrolls normally) are all handled.
+
 ## Architecture
 
 ```
@@ -81,13 +121,17 @@ src/
 ├── three/                # rendering layer (reads state, never owns it)
 │   ├── CubieLayout.ts    # state → render data (pure functions)
 │   ├── dragResolver.ts   # drag → move (pure functions)
+│   ├── gesture.ts        # gesture math: thresholds, two-finger metrics, pinch / orbit / pan conversion, double-tap (pure functions)
 │   ├── CubeModel.ts      # cubie meshes and state sync
 │   ├── AnimationController.ts
+│   ├── CubeInteraction.ts # pointer gesture state machine (turn / orbit / two-finger / double-tap reset)
+│   ├── TouchCameraRig.ts # touch camera operations (reuses OrbitControls distance and target limits)
 │   └── CubeScene.ts      # renderer / camera / interaction
 ├── store/                # Zustand: state machine and operation queue, timer, history, settings
 ├── services/             # IndexedDB wrapper, solver Worker client
 ├── workers/              # solver Worker
-└── components/           # UI (dark tech style, two-column layout)
+└── components/           # UI (desktop two-column / tablet / dedicated mobile layout)
+    └── mobile/           # mobile shell: top bar, timer, action row, tab bar, bottom sheet and the four panels
 ```
 
 ### Key design decisions
@@ -144,7 +188,19 @@ Coverage:
   interrupted animations, floating-point drift
 - Drag resolution: drags on every face and direction → moves; middle-layer drags resolve to M / E / S;
   ambiguous drags are rejected
+- Touch gestures: thresholds and match scores, two-finger metrics and pinch scale, orbit / pan conversion,
+  tap and double-tap detection, and the touch camera rig (orbit preserves distance, zoom respects
+  min / max distance, pan moves camera and target together)
 - Persistence: save, reload, delete, clear, and unfinished records are never marked as completed
+- i18n: zh / en dictionaries have identical keys and placeholders, default locale is Chinese, and engine
+  error messages follow the active locale
+
+Mobile additionally went through an end-to-end pass (Chromium touch emulation with real touch events
+injected over CDP; the expected layer for each swipe is predicted with the project's own engine and drag
+resolver and compared against the 2D net in the UI), covering: one-finger turns (including middle layers
+and "ambiguous must be rejected"), orbiting on empty space, two-finger pinch / pan, interrupted gestures,
+double-tap reset, rapid consecutive swipes, the 2×2 switch, every mobile panel, multiple viewport sizes
+(360×800 / 375×812 / 414×896 / 768×1024 / 844×390) and a desktop regression pass.
 
 ## Known limitations
 
@@ -154,7 +210,9 @@ Coverage:
 - Only 2×2 and 3×3 are implemented; `CubeSize` and the grid model are designed to be extensible, but
   4×4 / 5×5 solvers do not exist yet
 - The 3×3 solver needs about 1–2 seconds for its first initialization (in a Worker, so the UI stays responsive)
-- Desktop-first UI; no touch support for mobile
+- Touch gestures were only verified automatically under Chromium touch emulation and have **not been
+  tested on real iOS Safari / Android Chrome devices**; iOS system-level pinch zoom is suppressed via
+  `gesturestart` / `gesturechange`, but that is unconfirmed on a real device
 
 ## Deployment
 

@@ -3,18 +3,25 @@ import { CubeScene } from '../../three/CubeScene';
 import { registerSceneDriver } from '../../three/sceneBridge';
 import { solverClient } from '../../services/solverClient';
 import { useCubeStore } from '../../store/cubeStore';
+import { useUiStore } from '../../store/uiStore';
 import { useT, type MessageKey } from '../../i18n';
 import { ViewControls } from './ViewControls';
 import { NetView } from './NetView';
 import { Toast } from '../common/Toast';
+import { MobileGestureHint } from '../mobile/MobileGestureHint';
 
 const REJECT_KEY: Record<'too-short' | 'ambiguous', MessageKey> = {
   'too-short': 'toast.dragTooShort',
   ambiguous: 'toast.dragAmbiguous',
 };
 
+interface CubeViewportProps {
+  /** 移动端：使用紧凑的浮层控件与触摸手势提示 */
+  readonly compact?: boolean;
+}
+
 /** 3D 魔方展示区：创建场景并把它注册为全局驱动 */
-export function CubeViewport() {
+export function CubeViewport({ compact = false }: CubeViewportProps) {
   const t = useT();
   const containerRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<CubeScene | null>(null);
@@ -27,6 +34,7 @@ export function CubeViewport() {
       onDragMove: (move) => useCubeStore.getState().rotate(move),
       onDragReject: (reason) =>
         useCubeStore.getState().notifyKey(REJECT_KEY[reason], undefined, 'warning'),
+      onTouchTurn: () => useUiStore.getState().recordTouchTurn(),
     });
     sceneRef.current = scene;
 
@@ -52,13 +60,21 @@ export function CubeViewport() {
 
   return (
     <div className="relative h-full w-full overflow-hidden">
-      <div ref={containerRef} className="viewport-surface h-full w-full cursor-grab active:cursor-grabbing" />
+      <div
+        ref={containerRef}
+        className="viewport-surface h-full w-full cursor-grab active:cursor-grabbing"
+      />
       <Toast />
-      <ViewControls />
-      <NetView />
-      <div className="pointer-events-none absolute bottom-3 left-4 text-[11px] text-slate-600">
-        {t('viewport.hint')}
-      </div>
+      <ViewControls compact={compact} />
+      {/* 移动端把展开图放进「公式」面板，避免在小屏上压住魔方 */}
+      {compact ? null : <NetView />}
+      {compact ? (
+        <MobileGestureHint />
+      ) : (
+        <div className="pointer-events-none absolute bottom-3 left-4 text-[11px] text-slate-600">
+          {t('viewport.hint')}
+        </div>
+      )}
     </div>
   );
 }

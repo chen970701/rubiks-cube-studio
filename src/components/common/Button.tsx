@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { clsx } from './clsx';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
-type Size = 'sm' | 'md';
+type Size = 'sm' | 'md' | 'lg';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   readonly variant?: Variant;
@@ -24,6 +24,8 @@ const VARIANTS: Record<Variant, string> = {
 const SIZES: Record<Size, string> = {
   sm: 'h-7 px-2.5 text-[12px] gap-1.5 rounded-lg',
   md: 'h-9 px-3.5 text-[13px] gap-2 rounded-lg',
+  // 触摸目标：高度 44px（移动端主要操作）
+  lg: 'h-11 px-4 text-[14px] gap-2 rounded-xl',
 };
 
 export function Button({
@@ -39,7 +41,7 @@ export function Button({
     <button
       type="button"
       className={clsx(
-        'inline-flex items-center justify-center font-medium transition-colors duration-150',
+        'touch-press inline-flex items-center justify-center font-medium transition-colors duration-150',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50',
         'disabled:cursor-not-allowed disabled:opacity-50',
         VARIANTS[variant],
