@@ -43,7 +43,7 @@ export class CubeScene {
   private readonly controls: OrbitControls;
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointer = new THREE.Vector2();
-  private readonly clock = new THREE.Clock();
+  private readonly timer = new THREE.Timer();
 
   private model: CubeModel;
   private animation: AnimationController;
@@ -210,6 +210,7 @@ export class CubeScene {
     dom.removeEventListener('pointercancel', this.onPointerUp);
     dom.removeEventListener('dblclick', this.onDoubleClick);
     this.controls.dispose();
+    this.timer.dispose();
     this.model.dispose();
     this.renderer.dispose();
     dom.remove();
@@ -249,10 +250,18 @@ export class CubeScene {
   }
 
   private startLoop(): void {
-    const tick = () => {
+    // 接入 Page Visibility API：切到后台再回来时不会累积出巨大的时间差，
+    // 否则正在播放的转动动画会在回到页面的那一帧瞬间跳到终点。
+    if (typeof document !== 'undefined') this.timer.connect(document);
+    // 把计时基准对齐到当前时刻，避免第一帧拿到「自创建以来」的长 delta
+    this.timer.reset();
+
+    const tick = (timestamp: number) => {
       if (this.disposed) return;
       this.rafId = requestAnimationFrame(tick);
-      const delta = this.clock.getDelta() * 1000;
+      this.timer.update(timestamp);
+      // getDelta() 返回秒；rAF 时间戳可能略早于 reset() 时刻，这里兜底避免负值
+      const delta = Math.max(0, this.timer.getDelta() * 1000);
       this.animation.update(delta);
       this.controls.update();
       this.renderer.render(this.scene, this.camera);
